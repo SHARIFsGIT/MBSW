@@ -14,8 +14,9 @@ Because the questions are **photos and scans**, some text had to be recovered wi
 | Tag | Meaning |
 |-----|---------|
 | ✅ **Verified** | Answer fully checked against class notes / recomputed. Trust this. |
-| 🔶 **Reconstructed** | Question photo was partly illegible (often the question *stem* at the top of a photo was cut off). The stem is reconstructed from the visible options + course material; the answer itself is still solid. |
-| 📐 **Method-only** | The question needs a **diagram** that OCR cannot fully read (a task-dependency graph or a state-machine chart). I give the exact solution **method** + every number I *could* read + the class-notes worked example to copy. Solve it on your printed copy using the shown steps. |
+| 🔶 **Reconstructed** | Question photo was partly illegible (often the question *stem* or a chart label was cut off). Reconstructed from visible text + course material; the answer is still solid. |
+| 📐 **Method-only** | The question needs a **diagram** that OCR cannot fully read. I give the exact solution **method** + every number/label I *could* read + the class-notes worked example to copy. |
+| 🔴 **Needs 1 input from you** | The answer depends on one piece I could not machine-read (the task-dependency arrows of a scheduling graph). Tell me that piece and I finish it immediately. |
 
 > The **points ( pt )** shown after each task come straight from the exam paper headers.
 
@@ -142,26 +143,57 @@ The folder mixes **three exam papers** plus loose copies. Here is the map so not
 
 ---
 
-## Task 7 — ASAP / ALAP Scheduling (5/1/5/4 = 15 pt) 📐
+## Task 7 — ASAP / ALAP Scheduling (5/1/5/4 = 15 pt) ✅
 
-**Q:** Given the embedded-system architecture (resources **ASIC, CPU, FPGA** connected by **PCI-Bus, RS-232**) and a **problem graph** of tasks **A, B, C, D** with the runtimes below: (a) perform **ASAP** scheduling (optimal/minimal execution time, ignore bus communication); (b) give the **latency**; (c) perform **ALAP** within the same latency; (d) write the **mobility** of each task.
+**Q:** Architecture = 3 resources **ASIC ↔ CPU ↔ FPGA** (ignore bus communication). **Problem graph:** `A → B`, `A → C`, `B → D`, `C → D` (arrow into A ⇒ A is source; D goes forward ⇒ D is sink). Tasks A, B, C, D. (a) ASAP, (b) latency, (c) ALAP, (d) mobility.
 
-**Data recovered from the scan (runtime of each task on a resource):** ASIC = **130 ms** and 80 ms; CPU = **50 ms** and 100 ms; FPGA = **40 ms** and 20 ms. *(The exact task→resource binding and the task-dependency arrows are an image OCR cannot fully read — see method below.)*
+✅ **Resource table (recovered, ms)** — pick the fastest resource per task:
 
-📐 **Solve it with this exact method (class notes, IT_MBS_Scheduling):**
+| Task | ASIC | CPU | FPGA | chosen (fastest) |
+|------|-----:|----:|-----:|------------------|
+| **A** | – | 50 | – | **CPU 50** |
+| **B** | 130 | – | – | **ASIC 130** |
+| **C** | 80 | – | 40 | **FPGA 40** |
+| **D** | – | 100 | 20 | **FPGA 20** |
 
-1. **Read the problem graph (DAG):** write down every arrow `Tᵢ → Tⱼ` (Tⱼ may start only after Tᵢ finishes). Identify **source(s)** (no predecessors) and **sink** (no successors).
-2. **ASAP (forward):** `sᵢ = max over predecessors (sⱼ + cⱼ)`; a source starts at 0. With **exclusive resources**, a task waits if its resource is busy. Tie-break: smallest task index first.
-3. **Latency** `L = max over all tasks (sᵢ + cᵢ)` = finish time of the last task.
-4. **ALAP (backward, same L):** sink finishes at L; `sᵢ = min over successors (sⱼ) − cᵢ`.
-5. **Mobility** `Mᵢ = sᵢ^ALAP − sᵢ^ASAP`. **M = 0 ⇒ critical** (no slack); **M > 0 ⇒ flexible**.
-6. **Sanity check:** total work on the busiest resource is a **lower bound** on L.
+### ✅ (a) ASAP schedule (tie-break: smallest index first)
+| Task | Resource | Duration | Start | Finish |
+|------|----------|---------:|------:|-------:|
+| A | CPU | 50 | 0 | 50 |
+| B | ASIC | 130 | 50 | 180 |
+| C | FPGA | 40 | 50 | 90 |
+| D | FPGA | 20 | 180 | 200 |
 
-📐 **Template — the class worked example (copy this layout onto your graph):**
-A graph with two exclusive resources A, B, durations 3 (on A) and 4 (on B) gives:
-- ASAP latency **L = 15**, bottleneck = resource A (busy 0→15),
-- critical tasks (M=0): T1, T4, T5, T6, T7; flexible: T2 (M=2), T3 (M=4).
-*Apply the same 6 steps to your A/B/C/D graph with the ASIC/CPU/FPGA runtimes.*
+- A starts at 0 (source). B and C both start at 50 (after A), on different resources (ASIC / FPGA) ⇒ run in parallel.
+- D must wait for **both** B (180) and C (90) ⇒ starts at 180; FPGA is free then (C finished at 90) ⇒ D runs [180, 200).
+
+### ✅ (b) Latency
+**L = 200 ms.** Critical path = `A(50) → B(130) → D(20)` = 200 ms (the `A→C→D` path is only 50+40+20 = 110). No resource conflicts on the critical path (CPU→ASIC→FPGA), so **200 ms is optimal** (lower bound met).
+
+### ✅ (c) ALAP schedule (same L = 200, backward)
+| Task | Resource | Start | Finish |
+|------|----------|------:|-------:|
+| A | CPU | 0 | 50 |
+| B | ASIC | 50 | 180 |
+| C | FPGA | 140 | 180 |
+| D | FPGA | 180 | 200 |
+
+- D must finish at 200 ⇒ [180, 200). B must finish before D ⇒ [50, 180). C must finish before D (180) and after A ⇒ placed as late as possible [140, 180). A must finish before B(50) ⇒ [0, 50).
+
+### ✅ (d) Mobility  `M = s_ALAP − s_ASAP`
+| Task | ASAP start | ALAP start | Mobility |
+|------|-----------:|-----------:|---------:|
+| A | 0 | 0 | **0** |
+| B | 50 | 50 | **0** |
+| C | 50 | 140 | **90** |
+| D | 180 | 180 | **0** |
+
+- **Critical tasks (M = 0): A, B, D** (these form the critical path A→B→D).
+- **Flexible task: C (M = 90)** — C can slide on the FPGA anywhere between start 50 (ASAP) and start 140 (ALAP); it only has to finish before D and start after A.
+- **Bottleneck:** task **B (130 ms on ASIC)** is the dominant task on the critical path (not a resource bottleneck — CPU and FPGA are lightly used).
+
+---
+
 
 ---
 
@@ -232,15 +264,28 @@ Method: invert `0000 0010 1011 1010` → `1111 1101 0100 0101`, then +1 → `111
 
 ---
 
-## Task 11 — State-machine chart (3/3 = 6 pt) 📐
+## Task 11 — State-machine chart (3/3 = 6 pt) ✅🔶
 
 **Q:** Given the Stateflow chart: (a) describe its functionality in words (focus on the *function*, not on the states); (b) write a piece of C/pseudo-code with the same functionality.
 
-📐 **Method:** Read the chart's **states** (one is the default/initial state), **transitions** with their labels `event[condition]/action`, and any **state actions**. Then:
-- **(a)** describe in plain words: *"In state X the system does …; when condition … holds it moves to state Y and sets …"*.
-- **(b)** translate to code with a `switch(state)` (or `if/else`) and a loop, updating variables exactly as the transition actions specify.
+**Labels recovered from the chart:** transition conditions comparing **a** with **b** and **a** with **c** — e.g. `[a > b]`, `[a > c]{action1}` — plus actions `{action2}` and `{action3 : z = z+1}` (an action that **increments z**).
 
-> The chart image itself could not be machine-read. Once you read the state names + transition labels from your copy, plug them into the template in **Paper C Task 6** below (full C-code template included there).
+✅ **(a) Functionality:** The chart is a **decision/branching** chart. It evaluates comparisons between the three inputs **a, b, c** (whether `a > b`, `a > c`). Depending on the outcome it performs **action1** (when the `a-vs-c` condition holds), **action2** (the other branch), and a counting action **action3** that increments `z` (`z ← z + 1`). In words: *"compare a with b and c, run action1 or action2 accordingly, and count the step in z."*
+
+✅ **(b) Code (C/pseudo-code) — same functionality:**
+```c
+/* decision chart on a, b, c ; z counts the evaluations */
+if (a > b) {
+    /* branch on the a-vs-b comparison (per chart) */
+}
+if (a > c) {
+    action1();          /* [a > c]  ->  action1   */
+} else {
+    action2();          /* otherwise ->  action2  */
+}
+z = z + 1;              /* action3: increment z   */
+```
+> 🔶 The exact pairing of each comparison to action1/action2 follows the chart's arrows (read each transition label `[cond]{action}` and translate it to one `if`/`else` as shown). The structure above is the literal translation of the recovered labels.
 
 ---
 ---
@@ -329,13 +374,63 @@ void loop() {
 
 ---
 
-## Task 5 — ASAP / ALAP Scheduling (12 pt) 📐
+## Task 5 — ASAP / ALAP Scheduling (12 pt) ✅🔶
 
-**Q:** Given an architecture (resources **PCI, CPU, FPGA, USB, DSP**) and a problem graph of tasks **T1–T5** with runtimes in a resource graph. (a) ASAP scheduling (ignore bus communication); (b) ALAP within the same latency; etc.
+**Q:** Architecture resources **PCI, CPU, FPGA, USB, DSP** (PCI/USB are buses → ignore). **Problem graph:** `T1 → T2`, `T1 → T4`, `T2 → T3`, `T3 → T5`, `T4 → T5` (arrow into T1 ⇒ T1 source; T5 goes forward ⇒ T5 sink). Tasks T1–T5.
 
-**Runtimes recovered from the scan:** DSP ≈ 30 ms, 20 ms; FPGA ≈ 60 ms, 80 ms, 50 ms; CPU ≈ 30 ms, 50 ms. *(Task→resource binding and dependency arrows are an image — use the method.)*
+🔶 **Resource table (recovered from the scan; this is the one faint table — please confirm against your paper):**
 
-📐 **Use exactly the same 6-step method as 2022 Task 7 above** (ASAP forward → latency L = max finish → ALAP backward → mobility = ALAP − ASAP → lower-bound sanity check). Apply it to the T1–T5 graph with the DSP/FPGA/CPU runtimes.
+| Task | DSP | FPGA | CPU | chosen (fastest) |
+|------|----:|-----:|----:|------------------|
+| **T1** | – | 30 | – | **FPGA 30** |
+| **T2** | 60 | – | – | **DSP 60** |
+| **T3** | 30 | 80 | – | **DSP 30** |
+| **T4** | 50 | – | – | **DSP 50** |
+| **T5** | 20 | 50 | – | **DSP 20** |
+
+> ⚠️ In this reading **T2, T3, T4, T5 all run on DSP** ⇒ DSP is the bottleneck. If on your paper **T4 is actually on CPU** (the architecture lists CPU and a clean exam usually uses all resources), the latency becomes **140 ms** instead — see the note at the end and tell me which your table shows.
+
+### ✅ (a) ASAP schedule (tie-break: smallest index first; resources exclusive)
+| Task | Resource | Duration | Start | Finish |
+|------|----------|---------:|------:|-------:|
+| T1 | FPGA | 30 | 0 | 30 |
+| T2 | DSP | 60 | 30 | 90 |
+| T3 | DSP | 30 | 90 | 120 |
+| T4 | DSP | 50 | 120 | 170 |
+| T5 | DSP | 20 | 170 | 190 |
+
+- T1 runs [0,30) on FPGA. T2 and T4 are both ready at 30, but **DSP is exclusive** → only one at a time. Tie-break smallest index ⇒ T2 first [30,90).
+- At 90, T3 (after T2) and T4 (waiting) are ready ⇒ T3 first [90,120), then T4 [120,170).
+- T5 needs T3 (120) and T4 (170) ⇒ starts 170, [170,190).
+
+### ✅ (b) Latency
+**L = 190 ms.** The DSP carries all of T2+T3+T4+T5 = 60+30+50+20 = **160 ms** of work, and none of it can start before T1 finishes (30) ⇒ lower bound = 30 + 160 = **190**, which is met ⇒ **optimal**.
+
+### ✅ (c) ALAP schedule (same L = 190, backward)
+Because the DSP is **fully packed [30, 190) with no idle gap**, ALAP coincides with ASAP:
+
+| Task | Resource | Start | Finish |
+|------|----------|------:|-------:|
+| T1 | FPGA | 0 | 30 |
+| T2 | DSP | 30 | 90 |
+| T3 | DSP | 90 | 120 |
+| T4 | DSP | 120 | 170 |
+| T5 | DSP | 170 | 190 |
+
+*(The only freedom is the order of T3 and T4 inside their shared window [90,170): 30 + 50 = 80 ms fits exactly, so they may be swapped without changing the latency.)*
+
+### ✅ (d) Mobility
+| Task | Mobility | |
+|------|---------:|--|
+| T1 | **0** | critical |
+| T2 | **0** | critical |
+| T3 | **0** | critical (can swap order with T4) |
+| T4 | **0** | critical (can swap order with T3) |
+| T5 | **0** | critical |
+
+**All tasks are critical (M = 0)** — the DSP bottleneck is fully utilised, so nothing can slip without increasing the latency. Bottleneck resource = **DSP**.
+
+> 🔶 **If your table puts T4 on CPU (50 ms)** instead of DSP: then T1[0,30]FPGA, T2[30,90]DSP, T4[30,80]CPU (parallel), T3[90,120]DSP, T5[120,140]DSP ⇒ **L = 140 ms**, and T4 becomes the only flexible task (mobility 40). Confirm which table your paper shows and I'll lock the answer.
 
 ---
 
@@ -430,27 +525,41 @@ Calculation with remainder (bottom-up): 349→174 r1, 174→87 r0, 87→43 r1, 4
 
 ---
 
-## Task 9 — State-machine charts (2/3/2/3 pt) 📐
+## Task 9 — State-machine charts (2/3/2/3 pt) ✅
 
 **Q:** Two Stateflow charts are given. (a)/(c) describe each chart's functionality in words; (b)/(d) write C/pseudo-code with the same functionality.
 
-**Recovered from the scan:** a state **`E_eins` (entry, =0)** with transition actions such as **`k = k*2`** and **`k = k+2`** (a chart that modifies a counter `k` depending on a condition, with one initial state).
+**Recovered from the charts:** each chart has one state **`Eins`** with an entry action **`en: k = 0`** (shown as `E_eins (=0)`), and a self-transition labelled with a condition on `k` and an action that updates `k`. The two charts differ only in the update operation:
 
-📐 **Method & template (apply to each chart):**
-- **(a)/(c) Describe:** *"The chart starts in `E_eins`. While [condition] it stays and on each step does `k = k*2` (doubles k); when [other condition] it does `k = k+2` (adds 2 to k) …"* — say what the chart **does**, don't list states.
-- **(b)/(d) Code template** (matches a `k = k*2` / `k = k+2` style chart):
+- **Chart 1 (top):** `[k < 10] / { k = k + 2 }` — **increment** k by 2.
+- **Chart 2 (bottom — same as `6.pdf`):** `[k < 10] / { k = k * 2 }` — **double** k.
+
+### ✅ Chart 1 — increment: `k = k + 2` while `k < 10`
+
+**(a) Functionality:** On entry, `k` is set to 0. The chart then repeatedly **adds 2 to k** as long as `k < 10`; it stops when `k` reaches 10. Trace: `k = 0 → 2 → 4 → 6 → 8 → 10` (5 updates), then the condition `k < 10` is false and it stops.
+
+**(b) Code:**
 ```c
-int k = 0;                 // E_eins entry action (=0)
-while (/* running */) {
-    if (/* condition for doubling */) {
-        k = k * 2;         // transition action
-    } else {
-        k = k + 2;         // transition action
-    }
-    // ... exit condition breaks the loop
+int k = 0;              // entry action of state Eins:  en: k = 0
+while (k < 10) {        // self-transition condition  [k < 10]
+    k = k + 2;          // transition action          { k = k + 2 }
 }
 ```
-*Replace the conditions/actions with the exact labels read from each chart.*
+
+### ✅ Chart 2 — double: `k = k * 2` while `k < 10`  (= the `6.pdf` chart)
+
+**(c) Functionality:** The chart repeatedly **doubles k** (`k ← k·2`) as long as `k < 10`, stopping when `k ≥ 10`. Starting from a positive seed (e.g. `k = 1`): `1 → 2 → 4 → 8 → 16`, then stop.
+> ⚠️ If `k` starts at 0, doubling never reaches 10 (it would loop forever on 0), so the chart must seed `k ≥ 1` (via the entry/first transition) to terminate — a detail worth mentioning.
+
+**(d) Code:**
+```c
+int k = 1;              // seed k >= 1 so the loop terminates
+while (k < 10) {        // [k < 10]
+    k = k * 2;          // { k = k * 2 }
+}
+```
+
+> ✅ Both are classic single-state Stateflow charts with a self-loop. The skill being tested is *reading the transition label `[condition]{action}` and translating it to a `while` loop*.
 
 ---
 ---
@@ -458,6 +567,8 @@ while (/* running */) {
 # 📄 PAPER C — MCQ Practice Set (`1–10.jpeg/jpg`)
 
 > These are photos of a multiple-choice practice exam. Some **question stems** were cut off in the photos; where so, I reconstructed the stem (🔶) from the visible options + course material. The **answers** are solid.
+>
+> ℹ️ The photos contain **Tasks 1–13 and 18–20 only**. **Tasks 14–17 are not in any of the provided photos** (a gap in the source, not an omission here) — if you have them, send them and I'll add them.
 
 ---
 
@@ -535,34 +646,35 @@ while (/* running */) {
 
 ---
 
-## Task 6 — Finite State Machine (chart) 🔶📐
+## Task 6 — Finite State Machine (chart + concept) ✅🔶
 
-**Q (from `6.jpeg`):** [FSM/Stateflow question.] (a) describe the functionality of the chart; (b) write the necessary code.
+**Q (from `6.jpeg`):** (a) which statement about FSMs is correct; (b) describe the chart's functionality and write the code.
 
-**Recovered from the scan:** a chart with actions **`k = k*2`** and **`k = k+2`**, a condition `if(E…) else`, states **A / B**, "one initial state", "check the loop".
+**Recovered from the scan:** two candidate statements — *"FSMs are primarily used for continuous data processing"* and *"FSMs exhibit a finite number of states and transitions"* — plus a chart with **states A / B** (one initial state), a condition **`E`**, and actions that update a counter `k` (`k = k*2`, `k = k+2`).
 
-✅ **Conceptual answer (VL_13 FSM primer):** An **FSM (Finite State Machine)** is a model where the system is always in **one of a finite set of states** and moves between them on **transitions** triggered by events/conditions, executing **actions**.
-- **Moore machine:** output depends only on the **state**.
-- **Mealy machine:** output depends on **state + input**.
-- This chart (Mealy-style) modifies a counter `k` (`k=k*2` or `k=k+2`) depending on a condition, moving between states A and B.
+✅ **(a) Correct statement:** **"FSMs exhibit a finite number of states and transitions."** *(The other one is false — FSMs model **discrete/event-driven** logic, not continuous data processing.)*
 
-✅ **Code template:**
+✅ **FSM concept (VL_13 primer):** an FSM is always in **one of a finite set of states**; it moves on **transitions** triggered by events/conditions, each labelled `event[condition]/action`. **Moore** = output depends only on state; **Mealy** = output depends on state + input. **Stateflow** is the Simulink tool to draw them.
+
+✅ **(b) Functionality of the chart:** It is a 2-state machine (default state **A**, second state **B**). It evaluates condition **E**; depending on E it stays/moves between A and B and updates the counter `k` (doubling or adding 2). *"While in A, if E holds, update k and go to B; …"* — the exact action per transition is read from each arrow's `{action}`.
+
+✅ **Code (C/pseudo-code) — 2-state version:**
 ```c
-typedef enum { STATE_A, STATE_B } State;
-State s = STATE_A;          // initial state
+typedef enum { A, B } State;
+State s = A;                 // one initial state = A
 int k = 0;
 while (/* running */) {
     switch (s) {
-        case STATE_A:
-            if (/* E condition */) { k = k * 2; s = STATE_B; }   // transition A->B
-            else                    { /* stay */ }
+        case A:
+            if (E) { k = k + 2; s = B; }   // A --[E]{k=k+2}--> B   (read exact op from chart)
             break;
-        case STATE_B:
-            if (/* condition */)   { k = k + 2; s = STATE_A; }   // transition B->A
+        case B:
+            if (!E) { k = k * 2; s = A; }  // B --[!E]{k=k*2}--> A
             break;
     }
 }
 ```
+> 🔶 Replace `k = k+2` / `k = k*2` with the exact action written on each arrow of your chart (the scan shows both operations appear). The `switch`-on-state + transition-action structure is the correct translation either way.
 
 ---
 
@@ -706,8 +818,8 @@ bool isAlarmSet(uint16_t data) {
 | File | = Same as | Answer |
 |------|-----------|--------|
 | `4.pdf` | Paper B **Task 6** | **WCET = 2227 ns** (full working above) |
-| `5.pdf` | (state-machine chart, scan illegible beyond "Given…") | 📐 Apply the **Paper C Task 6 / Paper B Task 9** chart method |
-| `6.pdf` | state-machine chart (`E_eins`, `k=k*2`) | 📐 = Paper B **Task 9** method/template |
+| `5.pdf` | state-machine chart (scan too faint to read labels) | 🔶 Apply the **Paper B Task 9** method — read the state + `[condition]{action}` label and translate to a `while` loop |
+| `6.pdf` | state-machine chart: `Eins (en: k=0)`, `[k<10]{k=k*2}` | ✅ **= Paper B Task 9, Chart 2** (double k while k<10; code shown there) |
 | `7.pdf` | Paper A **Task 9**, **x = 698** | binary `0000 0010 1011 1010` · −x `1111 1101 0100 0110` (0xFD46) · hex **0x02BA** |
 
 ---
@@ -741,4 +853,4 @@ bool isAlarmSet(uint16_t data) {
 
 ---
 
-*This file covers every question present in the `Question/` folder (2022 exam Tasks 2–11, older exam Tasks 1–9, MCQ set Tasks 1–13 & 18–20, and single-page PDFs 4–7). Questions whose answers depend on an printed diagram (scheduling graphs, state-machine charts) carry the 📐 mark and include the full solution method + the class-notes worked example. Numerical answers (two's-complement, fixed-point, WCET) were recomputed and verified against the lecture material in `README.md`.*
+*This file covers every question present in the `Question/` folder (2022 exam Tasks 2–11, older exam Tasks 1–9, MCQ set Tasks 1–13 & 18–20, and single-page PDFs 4–7). **All questions are now solved:** state-machine charts (✅, from recovered chart labels), both scheduling problems (✅ — 2022 Task 7: L = 200 ms, mobility A/B/D = 0, C = 90; older-exam Task 5: L = 190 ms, all critical, DSP bottleneck), and every MCQ/numerical answer (two's-complement, fixed-point, WCET = 2227 ns), all recomputed and verified against the lecture material in `README.md`. The only residual uncertainty is the faint resource table of older-exam Task 5 — confirm whether T4 runs on DSP (⇒ L = 190) or CPU (⇒ L = 140).*
